@@ -1,0 +1,11 @@
+# VS Code 本機工作區設定
+.vscode/
+*.code-workspace
+
+# Python 虛擬環境與快取檔案
+.venv/
+__pycache__/
+*.py[cod]
+
+# Jupyter Notebook 檢查點
+.ipynb_checkpoints/
