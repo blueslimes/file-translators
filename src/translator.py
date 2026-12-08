@@ -3,13 +3,12 @@ import googletrans
 from opencc import OpenCC
 
 
-def opencc_translator(data:list[tuple[str, str | None]], config: str = 's2twp') -> list[tuple[str, str]]:
+def opencc_translator(data: list[tuple[list[str], list[bool]]], config: str = 's2twp') -> list[tuple[list[str], list[bool]]]:
     """
-    data: list[tuple[str, str | None]]，每個元素為 (不須翻譯區塊, 待翻譯文字)
+    data: list[tuple[list[str], list[bool]]]，每個元素為 一行的 (segments, translate)，兩個 list 以相同索引互相對應。
     config: OpenCC 設定
 
-    return: list[tuple[str, str]]，每個元素為 (不須翻譯區塊, 翻譯後文字)
-
+    return: list[tuple[list[str], list[bool]]]，每個元素為 一行的 (segments, translate)，兩個 list 以相同索引互相對應。
 
 
     OpenCC 設定檔命名規則：[來源]2[目標][選項].json
@@ -21,28 +20,29 @@ def opencc_translator(data:list[tuple[str, str | None]], config: str = 's2twp') 
     - p: 選項，連同地區慣用詞彙一起轉換 (Phrases)，無 p 則僅轉換字形
     """
     converter = OpenCC(config)
+    
 
     translated_data = []
-
-    for (key, value) in data:
-        if  value is None:
-            translated_data.append((key, None))
-        else:
-
-            translated_value = converter.convert(value)
-            translated_data.append((key, translated_value))
+    for (segments, translate) in data:
+        translated_segments = []
+        for i, (segment, need_translate) in enumerate(zip(segments, translate)):
+            if need_translate:
+                translated_segments.append(converter.convert(segment))
+            else:
+                translated_segments.append(segment)
+        translated_data.append((translated_segments, translate))
     
     return translated_data
 
 
 
-async def google_translator(data:list[tuple[str, str | None]], source_language: str = "auto", target_language: str = "zh-tw") -> list[tuple[str, str]]:
+async def google_translator(data:list[tuple[list[str], list[bool]]], source_language: str = "auto", target_language: str = "zh-tw") -> list[tuple[list[str], list[bool]]]:
     """
-    data: list[tuple[str, str | None]]，每個元素為 (不須翻譯區塊, 待翻譯文字)
+    data: list[tuple[list[str], list[bool]]]，每個元素為 一行的 (segments, translate)，兩個 list 以相同索引互相對應。
     source_language: 來源語言
     target_language: 目標語言
 
-    return: list[tuple[str, str]]，每個元素為 (不須翻譯區塊, 翻譯後文字)
+    return: list[tuple[list[str], list[bool]]]，每個元素為 一行的 (segments, translate)，兩個 list 以相同索引互相對應。
 
     使用時需要加await，因為 googletrans 是非同步的。
 
@@ -53,15 +53,17 @@ async def google_translator(data:list[tuple[str, str | None]], source_language: 
     - en: 英文
     """
     
-
     translated_data = []
     async with googletrans.Translator() as translator:
-
-        for (key, value) in data:
-            if  value is None:
-                translated_data.append((key, None))
-            else:
-                translated_value = await translator.translate(value, src=source_language, dest=target_language)
-                translated_data.append((key, translated_value.text))
+        for (segments, translate) in data:
+            translated_segments = []
+            for i, (segment, need_translate) in enumerate(zip(segments, translate)):
+                if need_translate:
+                    translating = await translator.translate(segment, src=source_language, dest=target_language)
+                    translated_segment = translating.text
+                    translated_segments.append(translated_segment)
+                else:
+                    translated_segments.append(segment)
+            translated_data.append((translated_segments, translate))
 
     return translated_data
